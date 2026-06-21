@@ -2,7 +2,7 @@
 
 # This is a template for an rpialarm configuration. 
 # Save this file to rpialarm.conf and adapt to your needs.
-# You  may name it differently and provide it to rpialam as 2nd CLI argument  
+# You  may name it differently and provide it to rpialarm as 2nd CLI argument
 #
 
 # serial_console="console=serial0,115200 console=tty1"
