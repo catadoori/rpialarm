@@ -1,0 +1,43 @@
+#!/usr/bin/bash
+
+# This is a template for an rpialarm configuration. 
+# Save this file to rpialarm.conf and adapt to your needs.
+# You  may name it differently and provide it to rpialam as 2nd CLI argument  
+#
+
+# serial_console="console=serial0,115200 console=tty1"
+# uncomment if you want to enable the serial console.
+
+hostname=your_rpi_host_name_here
+target_user=yourself
+wifi_ssid="your_wifi_name_here"
+wifi_psk="your_wifi_password_here"
+
+
+packages=
+# set the name of the packages file. It contains the list of packages
+# # to be installed
+# defaults to 'packages'
+
+#vc4_driver=vc4-fkms-v3d
+# uncomment in case vc4-kms-v3d causes problems
+
+final_gpu_mem=96
+# should be 96 for gpu support to work sufficiently
+
+
+
+usb_both_schemes=1
+# uncomment to allow usb subsystem to try different usb init methods. This may be needed
+# to attach some cheap webcams. 
+# Try this when the kernel logs messages like 'device descriptor read/64, error -71'
+
+disable_sound=1
+# comment if you want to use a webcam or any other USB device providing sound.
+#
+
+# uncomment if you want to manually tweak some files in /boot or /root.
+# Both partitions will remain mounted then; you need to eject the sdcard by your own.
+# dont_eject=1
+
+

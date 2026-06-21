@@ -1,0 +1,18 @@
+# See /boot/overlays/README for all available options
+
+#fiddle with over_voltage when you encounter instability of camera or uart
+over_voltage=1
+
+dtoverlay=pwm-2chan,pin=12,func=4,pin2=13,func2=4
+gpu_mem=16
+
+Automatically load overlays for detected cameras
+camera_auto_detect=1
+#gpu_mem=96
+
+# Automatically load initramfs files, if found
+auto_initramfs=1
+
+# Enable DRM VC4 V3D driver
+dtoverlay=VC4_DRIVER
+max_framebuffers=2

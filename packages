@@ -1,0 +1,21 @@
+ninja unzip
+lua luajit tree-sitter-lua
+pkgconfig
+gdb
+less
+
+tree
+cmake make gcc
+gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugin-opencv
+opencv
+sudo
+fakeroot
+btop
+vtk
+qt6-base
+hdf5
+mosquitto
+libbcm2835
+libcamera
+gst-plugin-libcamera
+tmux

@@ -1,0 +1,127 @@
+#!/usr/bin/bash
+
+function log() {
+    echo "$(date)  $1" >> /var/log/bootstrap_stages.log
+    echo "$(date) ********** $1 **********"
+}
+
+target_user=TARGET_USER
+final_gpu_mem=FINAL_GPU_MEM
+
+log "starting bootstrap script. target_user is $target_user"
+
+if [ -f /usr/lib/systemd/system/bootstrap.service ]; then
+    log 'removing bootstrap.service'
+    systemctl disable bootstrap.service
+    rm /usr/lib/systemd/system/bootstrap.service
+fi
+
+
+function on_error() {
+    echo "fatal error $1" 
+    log "fatal error $1" 
+    exit 1
+}
+
+function warning() {
+    echo "$1" >> /var/log/bootstrap.warnings 
+}
+
+function try_pacman(){
+    for i in {1..3}; do
+        echo "try $i: pacman $*"
+        pacman $* && break
+        warning "try $i on pacman $*"
+    done
+}
+
+touch /root/bootstrap_done
+
+if [ ! `uname -m` == "armv7l" ]; then on_error "This script must be run on the rpi"; fi
+if [ ! `id -u` == "0" ]; then on_error "Run this script as root"; fi
+
+. /root/bootstrap_done
+
+try_pacman -Sy || warning "syncing pacman"
+
+if [ -z "${BOOTSTRAP_KEYS}" ]; then
+	echo "not set"
+    log 'handling keys...' 
+    pacman-key --init || on_error "initing keys"
+    pacman-key --populate || on_error "populating keys"
+    try_pacman -S archlinuxarm-keyring --noconfirm || on_error "updating keyring"
+    echo 'BOOTSTRAP_KEYS=1' >> /root/bootstrap_done
+fi
+
+if [ -z "${BOOTSTRAP_OPTIMIZE_FIRMWARE}" ]; then
+    try_pacman -R --noconfirm linux-firmware $(pacman -Qsq | grep -P \
+         'linux-firmware-(?!broadcom|whence)')  || warning "removing firmware packages"
+    echo 'BOOTSTRAP_OPTIMIZE_FIRMWARE=1' >> /root/bootstrap_done
+fi
+
+if [ -z "${BOOTSTRAP_BASE_FETCH}" ]; then
+    log 'fetching base system...'
+    try_pacman -Suw --noconfirm git || on_error 
+    echo 'BOOTSTRAP_BASE_FETCH=1' >> /root/bootstrap_done
+fi
+
+if [ -z "${BOOTSTRAP_BASE_INSTALL}" ]; then
+    log 'updating base system...'
+    try_pacman -Su --noconfirm git || on_error 
+     echo 'BOOTSTRAP_BASE_INSTALL=1' >> /root/bootstrap_done
+fi
+
+if [ -z "${BOOTSTRAP_GROUPS}" ]; then
+    log 'adding groups'
+    groupadd gpio
+    groupadd spi
+    groupadd sudo
+    usermod ${target_user} -a -G uucp,video,gpio,spi,sudo
+    echo 'BOOTSTRAP_GROUPS=1' >> /root/bootstrap_done
+fi
+
+if [ -z "${BOOTSTRAP_PACKAGES}" ]; then
+    log 'installing packages...' 
+    try_pacman -S --needed --noconfirm `cat /root/packages` || on_error 
+    echo 'BOOTSTRAP_PACKAGES=1' >> /root/bootstrap_done
+fi
+
+if [ -z "${BOOTSTRAP_NCNN_BUILD}" ]; then
+    log 'building ncnn...'
+    sudo -u $target_user bash -c "cd /home/${target_user} && \
+               git clone https://github.com/Tencent/ncnn.git --quiet && \
+               cd ncnn && mkdir build && cd build && \
+               cmake .. -DCMAKE_TOOLCHAIN_FILE=../toolchains/pi3.toolchain.cmake \
+                        -DCMAKE_RULE_MESSAGES=0 \
+                        -DCMAKE_INSTALL_PREFIX=/usr/local && make -s -j2"
+    echo 'BOOTSTRAP_NCNN_BUILD=1' >> /root/bootstrap_done
+fi
+
+if [ -z "${BOOTSTRAP_NCNN_INSTALL}" ]; then
+    log 'installing ncnn...'
+    make -C /home/${target_user}/ncnn/build install 
+    sed -i s/gpu_mem=16/gpu_mem=${final_gpu_mem}/ /boot/config.txt || error "on changing gpu mem value"
+    log 'installing extra pacman packages...'
+    echo 'BOOTSTRAP_NCNN_INSTALL=1' >> /root/bootstrap_done
+fi
+
+packages=/root/*.pkg.tar.xz
+
+#FIXME does this work for more than one package?
+if [ ! "$packages" == '*.pkg.tar.xz' ]; then
+    pacman -U --noconfirm $packages || on_error "on installing $packages"
+    log "installed $packages"
+fi
+
+# log 'building nvim-packer-git...'
+# sudo -u $target_user bash -c "cd /home/${target_user} && \
+#                        git clone https://aur.archlinux.org/nvim-packer-git.git --quiet && \
+#                        cd nvim-packer-git && \
+#                        makepkg"
+
+# log 'installing nvim-packer-git...'
+# pacman --noconfirm -U /home/${target_user}/nvim-packer-git/nvim-packer-git*.pkg.tar.xz || \
+#     on_error "on creating or installing nvim-packer-git"
+# rm /home/${target_user}/nvim-packer-git -rf || on_error
+
+log 'ending with success.'

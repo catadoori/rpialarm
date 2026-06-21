@@ -1,0 +1,75 @@
+#!/bin/bash
+
+if [[ $GITMULTI_STACK_LEVEL ]]; then
+    echo "This is git multi stack level $GITMULTI_STACK_LEVEL"
+    exit 0
+fi
+
+git rev-parse --is-inside-work-tree > /dev/null
+if ! [[ $_ ]]; then
+    echo "This path is not inside a git working tree"
+    exit 1
+fi
+
+subrepos=$(git config --get core.subrepos)
+if ! [[ $subrepos ]]; then
+    echo "The git config does not have a 'core.subrepos' entry."
+    echo "This entry is a colon separted list, interpreted as"
+    echo "the list of subrepos on wich this script will work against."
+    exit 1
+fi
+
+declare -a paths
+nr=1
+for path in ${subrepos//:/ }
+do
+    paths[$nr]=$path 
+    nr=$(($nr+1))
+done
+ 
+if [[ $# == 0 ]]; then
+    echo "location of used repos:"
+    nr=1
+    for path in ${paths[@]}
+    do
+        echo "  $nr  $path"
+        nr=$(($nr+1))
+    done
+    exit
+fi
+
+if [[ $# == 2 ]]; then
+    if [[ $1 == "shell" ]]; then
+        path=${paths[$2]}
+        if [[ $path ]]; then
+            echo "shelling to $path"
+            # pushd $path
+            # $SHELL -c 'cd $path' 
+            bash -c "cd $path && GITMULTI_STACK_LEVEL=$((GITMULTI_STACK_LEVEL+1)) bash -i"
+        fi
+        exit
+    fi
+    # if [[ $1 == "cd" ]]; then
+    #     path=${paths[$2]}
+    #     if [[ $path ]]; then
+    #         echo "changing dir to $path"
+    #         cd $path
+    #     fi
+    #     exit
+    # fi
+fi
+
+for path in ${subrepos//:/ }
+do
+    plen=${#path}
+    cols=$(tput cols)
+    fill=$((cols-plen-4))
+    printf "$path    "
+    printf '%.0s-' {$(seq 1 $fill)}
+    printf "\n"
+    git -C $path "$@"
+    echo
+done 
+
+
+
